@@ -212,8 +212,58 @@ clear_scr:
 	pop eax
 	ret
 fill_triangle:
+	mov eax, [y0]
+	mov ebx, [y1]	
+	cmp eax, ebx
+	jg .s1
+.r2:
+	mov eax, [y0]
+	mov ebx, [y2]	
+	cmp eax, ebx
+	jg .s2
+.r3:	
+	mov eax, [y1]
+	mov ebx, [y2]	
+	cmp eax, ebx
+	jg .s3
+	jmp .e
 	
-	ret
+.s1:
+	xchg eax, ebx
+	mov [y0], eax
+	mov [y1], ebx
+	
+	mov eax, [x0]
+	mov ebx, [x1]
+	xchg eax, ebx
+	mov [x0], eax
+	mov [x1], ebx
+	jmp .r2
+.s2:
+	xchg eax, ebx
+	mov [y0], eax
+	mov [y2], ebx
+
+	mov eax, [x0]
+	mov ebx, [x2]
+	xchg eax, ebx
+	mov [x0], eax
+	mov [x2], ebx
+	jmp .r3
+.s3:
+	xchg eax, ebx
+	mov [y1], eax
+	mov [y2], ebx
+
+	mov eax, [x1]
+	mov ebx, [x2]
+	xchg eax, ebx
+	mov [x1], eax
+	mov [x2], ebx
+
+	
+.e:
+	
 loop:
 	push eax
 	push esi
