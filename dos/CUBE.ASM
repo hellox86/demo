@@ -13,10 +13,18 @@ angle dd 0
 
 ynp dd 0
 	
+x0l dd 0
+y0l dd 0
+x1l dd 0
+y1l dd 0				
+
 x0 dd 0
 y0 dd 0
 x1 dd 0
 y1 dd 0
+x2 dd 0
+y2 dd 0
+
 dx1 dd 0
 dy1 dd 0
 err dd 0
@@ -34,6 +42,7 @@ bbuf_addr dw 0
 	
 vs2:	times 16 dd 0
 
+	
 vs 	dd  -100,  -100, -100    
         dd 100,  -100, -100
         dd -100, 100, -100
@@ -43,6 +52,20 @@ vs 	dd  -100,  -100, -100
         dd 100,  -100, 100   
         dd -100, 100, 100
  	dd 100, 100, 100
+
+tria:
+    dd 0, 2, 3
+    dd 0, 3, 1
+    dd 4, 5, 7
+    dd 4, 7, 6
+    dd 0, 4, 6
+    dd 0, 6, 2
+    dd 1, 3, 7
+    dd 1, 7, 5
+    dd 0, 1, 5
+    dd 0, 5, 4
+    dd 2, 6, 7
+    dd 2, 7, 3
 
 edges 	dd 0, 1
 	dd 0, 2
@@ -93,10 +116,10 @@ line:
 	push ebx
 	push ecx
 	push edx
-	mov dword [x0], eax
-	mov dword [x1], ebx
-	mov dword [y0], ecx
-	mov dword [y1], edx
+	mov dword [x0l], eax
+	mov dword [x1l], ebx	
+	mov dword [y0l], ecx
+	mov dword [y1l], edx
 	
 	sub ebx, eax
 	jl .neg_sx
@@ -131,13 +154,13 @@ line:
 	mov dword [err], edx
 	
 .loop:
-	mov eax, [y0]
-	mov ebx, [x0]
+	mov eax, [y0l]
+	mov ebx, [x0l]
 	call plot
-	cmp eax, [y1]
+	cmp eax, [y1l]
 	jne .s
 
-	cmp ebx, [x1]
+	cmp ebx, [x1l]
 	jz .end
 .s:
 	mov ecx, [err]
@@ -153,9 +176,9 @@ line:
 	mov eax, [err]
 	add eax, [dy1]
 	mov dword [err], eax
-	mov eax, [x0]
+	mov eax, [x0l]
 	add eax, [sx]
-	mov dword [x0], eax
+	mov dword [x0l], eax
 	cmp ecx, [dx1]
 	jle .y
 	jmp .loop
@@ -163,15 +186,15 @@ line:
 	mov eax, [err]
 	add eax, [dx1]
 	mov dword [err], eax
-	mov eax, [y0]
+	mov eax, [y0l]
 	add eax, [sy]
-	mov dword [y0], eax
+	mov dword [y0l], eax
 	jmp .loop
 .end:
 	pop edx
 	pop ecx
 	pop ebx
-	pop eax
+	pop eax	
 	ret
 
 clear_scr:
@@ -188,7 +211,9 @@ clear_scr:
 	pop di
 	pop eax
 	ret
-
+fill_triangle:
+	
+	ret
 loop:
 	push eax
 	push esi
@@ -259,7 +284,7 @@ loop:
 	mov eax, [x]
 	mov ebx, [y]
 	mov ecx, [z]
-	add ecx, 512
+	add ecx, 1024
 	sal eax, 8
 	
 	cdq
@@ -286,11 +311,13 @@ loop:
 	pop ecx
 	dec ecx
 	jnz .loop
-
+	;; TODO: 1 эффект будет вращающейся куб из стороны в сторону с затягивающим backgroundом с партиклами
+	
 	lea edi, [vs2]
 	lea esi, [edges]
 	mov ecx, 12
 	mov byte [ccolor], 0x0F
+
 .edj:
 	push ecx
 	mov ecx, [esi]
@@ -308,35 +335,40 @@ loop:
 	dec ecx
 	jnz .edj
 
-	;; TODO: 1 эффект будет вращающейся куб из стороны в сторону с затягивающим backgroundом с партиклами
-
+	lea edi, [vs2]
+	lea esi, [tria]
+	mov ecx, 12
 	mov byte [ccolor], 0x0D
-
-	push ds
-
-	mov ax, [bbuf_addr]
-	mov ds, ax
+.tri:
+	push ecx
+	mov ecx, [esi]
+	mov edx, [esi+4]
 	
-	xor di, di
-	xor si, si
-	xor ebx, ebx
-	mov dx, 320 / 4        
-.x:
-	xor eax, eax          
-	mov cx, 200            
-.y:
-	xor eax, ds:[si]       
-	mov es:[di], eax       
-	add si, 320            
-	add di, 320            
-	dec cx
-	jnz .y
+	mov eax, [edi+ecx*8]
+	mov ebx, [edi+edx*8]
 
-	sub si, 320 * 200 - 4  
-	sub di, 320 * 200 - 4
-	dec dx
-	jnz .x
-	pop ds
+	mov ecx, [edi+ecx*8 + 4]
+	mov edx, [edi+edx*8 + 4]
+
+	mov dword [x0], eax
+	mov dword [x1], ebx
+	mov dword [y0], ecx
+	mov dword [y1], edx
+
+	mov ecx, [esi+8]
+	
+	mov eax, [edi+ecx*8]
+	mov edx, [edi+edx*8 + 4]
+	mov dword [x2], eax
+	mov dword [y2], edx
+	
+	
+	call fill_triangle
+	add esi, 12
+	pop ecx
+	dec ecx
+	jnz .tri
+	
 	
 	push ds
 	push es
