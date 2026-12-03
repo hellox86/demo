@@ -39,6 +39,11 @@ sinv dd 0
 cosv dd 0
 ccolor db 0
 bbuf_addr dw 0
+dx_l dd 0
+dx_s dd 0
+cury dd 0
+curx1 dd 0
+curx2 dd 0
 	
 vs2:	times 16 dd 0
 
@@ -66,21 +71,6 @@ tria:
     dd 0, 5, 4
     dd 2, 6, 7
     dd 2, 7, 3
-
-edges 	dd 0, 1
-	dd 0, 2
-	dd 1, 3
-	dd 2, 3
-
-	dd 4, 5
-	dd 4, 6
-	dd 5, 7
-	dd 6, 7
-
-	dd 0, 4
-	dd 1, 5
-	dd 2, 6
-	dd 3, 7
 
 section .text
 start:
@@ -171,7 +161,6 @@ line:
 	jle .y
 	jmp .loop
 	
-	
 .x:
 	mov eax, [err]
 	add eax, [dy1]
@@ -212,58 +201,173 @@ clear_scr:
 	pop eax
 	ret
 fill_triangle:
-	mov eax, [y0]
+	mov eax, [y1]
+	mov ebx, [y0]	
+	cmp eax, ebx
+	jl .s1
+.r2:
+	mov eax, [y2]
+	mov ebx, [y0]	
+	cmp eax, ebx
+	jl .s2
+.r3:	
+	mov eax, [y2]
 	mov ebx, [y1]	
 	cmp eax, ebx
-	jg .s1
-.r2:
-	mov eax, [y0]
-	mov ebx, [y2]	
-	cmp eax, ebx
-	jg .s2
-.r3:	
-	mov eax, [y1]
-	mov ebx, [y2]	
-	cmp eax, ebx
-	jg .s3
-	jmp .e
-	
+	jl .s3
+	jmp .l1
 .s1:
-	xchg eax, ebx
 	mov [y0], eax
 	mov [y1], ebx
 	
-	mov eax, [x0]
-	mov ebx, [x1]
-	xchg eax, ebx
+	mov eax, [x1]
+	mov ebx, [x0]
 	mov [x0], eax
 	mov [x1], ebx
 	jmp .r2
 .s2:
-	xchg eax, ebx
 	mov [y0], eax
 	mov [y2], ebx
 
-	mov eax, [x0]
-	mov ebx, [x2]
-	xchg eax, ebx
+	mov eax, [x2]
+	mov ebx, [x0]
 	mov [x0], eax
 	mov [x2], ebx
 	jmp .r3
 .s3:
-	xchg eax, ebx
 	mov [y1], eax
 	mov [y2], ebx
 
-	mov eax, [x1]
-	mov ebx, [x2]
-	xchg eax, ebx
+	mov eax, [x2]
+	mov ebx, [x1]
 	mov [x1], eax
 	mov [x2], ebx
 
+.l1:
+	mov eax, [y1]
+	mov ebx, [y0]
+	cmp eax, ebx
+	jle .br
+	mov eax, [x2]
+	mov ebx, [x0]
+	sub eax, ebx
+	sal eax, 16
+	mov ecx, [y2]
+	mov edx, [y0]
+	sub ecx, edx
+	cdq
+	idiv ecx
+	mov dword [dx_l], eax
+
+	mov eax, [x1]
+	mov ebx, [x0]
+	sub eax, ebx
+	sal eax, 16
+	mov ecx, [y1]
+	mov edx, [y0]
+	sub ecx, edx
+	cdq
+	idiv ecx
+	mov dword [dx_s], eax
+
+	mov eax, [x0]
+	sal eax, 16
+	mov ebx, [x0]
+	sal ebx, 16
+	mov edx, [y0]
+	mov [curx1], eax
+	mov [curx2], ebx
+.yl:
+	add eax, [dx_l]
+	add ebx, [dx_s]
+	mov [cury], edx
+	call scanline
+	inc edx
+	cmp edx, [y1]
+	jl .yl
+
+.br:
+	mov eax, [y2]
+	mov ebx, [y0]
+	cmp eax, ebx
+	jle .e
+
+	mov eax, [x2]
+	mov ebx, [x0]
+	sub eax, ebx
+	sal eax, 16
+	mov ecx, [y2]
+	mov edx, [y0]
+	sub ecx, edx
+	cdq
+	idiv ecx
+	mov dword [dx_l], eax
+
+	mov eax, [x2]
+	mov ebx, [x1]
+	sub eax, ebx
+	sal eax, 16
+	mov ecx, [y2]
+	mov edx, [y1]
+	sub ecx, edx
+	cdq
+	idiv ecx
+	mov dword [dx_s], eax
+
+	mov eax, [x0]
+	sal eax, 16
+	add eax, [dx_l]
+
+	mov edx, [y1]
+	sub edx, [y0]
+	mul edx
 	
+	mov ebx, [x1]
+	sal ebx, 16
+
+	mov edx, [y1]	
+	mov [curx1], eax
+	mov [curx2], ebx	
+.yl2:
+	add eax, [dx_l]
+	add ebx, [dx_s]
+	mov [cury], edx
+	call scanline
+	inc edx
+	cmp edx, [y2]
+	jle .yl2
 .e:
+	ret
+
+scanline:
+	push edx
+	push edi
+	mov eax, [curx1]
+	mov ebx, [curx2]
+	sar eax, 16
+	sar ebx, 16
+	cmp eax, ebx
+	jle .l 
+	xchg eax, ebx
+.l:
+	sub eax, ebx
+	inc eax
+	mov ecx, eax
+
+	mov eax, [cury]
+	mov ebx, eax
+	sal eax, 6
+	sal ebx, 8
+	add eax, ebx
+	add eax, [curx1]
+	mov edi, eax
 	
+	mov al, [ccolor]
+	rep stosb
+	pop edi
+	pop edx
+	ret
+
 loop:
 	push eax
 	push esi
@@ -336,7 +440,6 @@ loop:
 	mov ecx, [z]
 	add ecx, 1024
 	sal eax, 8
-	
 	cdq
 	idiv ecx
 	add eax, 160
@@ -362,33 +465,10 @@ loop:
 	dec ecx
 	jnz .loop
 	;; TODO: 1 эффект будет вращающейся куб из стороны в сторону с затягивающим backgroundом с партиклами
-	
-	lea edi, [vs2]
-	lea esi, [edges]
-	mov ecx, 12
-	mov byte [ccolor], 0x0F
-
-.edj:
-	push ecx
-	mov ecx, [esi]
-	mov edx, [esi+4]
-	
-	mov eax, [edi+ecx*8]
-	mov ebx, [edi+edx*8]
-
-	mov ecx, [edi+ecx*8 + 4]
-	mov edx, [edi+edx*8 + 4]
-	
-	call line
-	add esi, 8
-	pop ecx
-	dec ecx
-	jnz .edj
-
 	lea edi, [vs2]
 	lea esi, [tria]
 	mov ecx, 12
-	mov byte [ccolor], 0x0D
+	mov byte [ccolor], 0x4F
 .tri:
 	push ecx
 	mov ecx, [esi]
@@ -411,9 +491,8 @@ loop:
 	mov edx, [edi+edx*8 + 4]
 	mov dword [x2], eax
 	mov dword [y2], edx
-	
-	
-	call fill_triangle
+		
+	;; call fill_triangle
 	add esi, 12
 	pop ecx
 	dec ecx
@@ -434,7 +513,6 @@ loop:
 	pop es
 	pop ds
 	
-
 	pop edx
 	pop ebx
 	pop edi
