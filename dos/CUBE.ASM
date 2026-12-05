@@ -9,45 +9,38 @@ sintab 	dd 0, 1608, 3215, 4821, 6423, 8022, 9616, 11204, 12785, 14359, 15923, 17
 	dd -65516, -65457, -65358, -65220, -65043, -64826, -64571, -64276, -63943, -63571, -63162, -62714, -62228, -61705, -61144, -60547, -59913, -59243, -58538, -57797, -57022, -56212, -55368, -54491, -53581, -52639, -51665, -50660, -49624, -48558, -47464, -46340, -45189, -44011, -42806, -41575, -40319, -39039, -37736, -36409, -35061, -33692, -32302, -30893, -29465, -28020, -26557, -25079, -23586, -22078, -20557, -19024, -17479, -15923, -14359, -12785, -11204, -9616, -8022, -6423, -4821, -3215, -1608
 
 angle_u dd 1	
-angle dd 0
+angle 	dd 0
+ynp 	dd 0
+x0l 	dd 0
+y0l 	dd 0
+x1l 	dd 0
+y1l 	dd 0				
+x0 	dd 0
+y0 	dd 0
+x1 	dd 0
+y1 	dd 0
+x2 	dd 0
+y2 	dd 0
+dx1 	dd 0
+dy1 	dd 0
+err 	dd 0
+sx 	dd 0
+sy 	dd 0
+xp 	dd 0
+yp 	dd 0
+x 	dd 0
+y 	dd 0
+z 	dd 0
+sinv 	dd 0
+cosv 	dd 0
+ccolor 	db 0
+dx_l 	dd 0
+dx_s 	dd 0
+cury 	dd 0
+curx1 	dd 0
+curx2 	dd 0
+xc 	dd 0
 
-ynp dd 0
-	
-x0l dd 0
-y0l dd 0
-x1l dd 0
-y1l dd 0				
-
-x0 dd 0
-y0 dd 0
-x1 dd 0
-y1 dd 0
-x2 dd 0
-y2 dd 0
-
-dx1 dd 0
-dy1 dd 0
-err dd 0
-sx dd 0
-sy dd 0
-xp dd 0
-yp dd 0
-x dd 0
-y dd 0
-z dd 0
-sinv dd 0
-cosv dd 0
-ccolor db 0
-bbuf_addr dw 0
-dx_l dd 0
-dx_s dd 0
-cury dd 0
-curx1 dd 0
-curx2 dd 0
-	
-vs2:	times 16 dd 0
-
-	
 vs 	dd  -100,  -100, -100    
         dd 100,  -100, -100
         dd -100, 100, -100
@@ -59,18 +52,21 @@ vs 	dd  -100,  -100, -100
  	dd 100, 100, 100
 
 tria:
-    dd 0, 2, 3
-    dd 0, 3, 1
-    dd 4, 5, 7
-    dd 4, 7, 6
-    dd 0, 4, 6
-    dd 0, 6, 2
-    dd 1, 3, 7
-    dd 1, 7, 5
-    dd 0, 1, 5
-    dd 0, 5, 4
-    dd 2, 6, 7
-    dd 2, 7, 3
+	dd 0, 2, 3
+	dd 0, 3, 1
+	dd 4, 5, 7
+	dd 4, 7, 6
+	dd 0, 4, 6
+	dd 0, 6, 2
+	dd 1, 3, 7
+	dd 1, 7, 5
+	dd 0, 1, 5
+	dd 0, 5, 4
+	dd 2, 6, 7
+	dd 2, 7, 3
+
+bbuf_addr dw 0
+vs2:	times 16 dd 0
 
 section .text
 start:
@@ -94,9 +90,7 @@ plot:
 	add eax, ebx
 	mov edi, eax
 	mov al, byte [ccolor]
-	
-	mov byte [es:edi], al
-	
+	mov byte [es:edi], al	
 	pop edi
 	pop eax
 	ret
@@ -275,20 +269,21 @@ fill_triangle:
 	mov ebx, [x0]
 	sal ebx, 16
 	mov edx, [y0]
+.yl:
 	mov [curx1], eax
 	mov [curx2], ebx
-.yl:
-	add eax, [dx_l]
-	add ebx, [dx_s]
 	mov [cury], edx
 	call scanline
+	add eax, [dx_l]
+	add ebx, [dx_s]
+	
 	inc edx
 	cmp edx, [y1]
 	jl .yl
 
 .br:
 	mov eax, [y2]
-	mov ebx, [y0]
+	mov ebx, [y1]
 	cmp eax, ebx
 	jle .e
 
@@ -313,26 +308,28 @@ fill_triangle:
 	cdq
 	idiv ecx
 	mov dword [dx_s], eax
-
+	
 	mov eax, [x0]
 	sal eax, 16
-	add eax, [dx_l]
 
+	mov ebx, [dx_l]
 	mov edx, [y1]
 	sub edx, [y0]
-	mul edx
+	imul ebx, edx
+	add eax, ebx
 	
 	mov ebx, [x1]
 	sal ebx, 16
 
 	mov edx, [y1]	
-	mov [curx1], eax
-	mov [curx2], ebx	
 .yl2:
+	mov [cury], edx
+	mov [curx1], eax
+	mov [curx2], ebx
+	call scanline
 	add eax, [dx_l]
 	add ebx, [dx_s]
-	mov [cury], edx
-	call scanline
+	
 	inc edx
 	cmp edx, [y2]
 	jle .yl2
@@ -342,6 +339,8 @@ fill_triangle:
 scanline:
 	push edx
 	push edi
+	push eax
+	push ebx
 	mov eax, [curx1]
 	mov ebx, [curx2]
 	sar eax, 16
@@ -350,20 +349,22 @@ scanline:
 	jle .l 
 	xchg eax, ebx
 .l:
-	sub eax, ebx
-	inc eax
-	mov ecx, eax
-
+	mov edx, eax
+	sub ebx, eax
+	inc ebx
+	mov cx, bx
 	mov eax, [cury]
 	mov ebx, eax
 	sal eax, 6
 	sal ebx, 8
 	add eax, ebx
-	add eax, [curx1]
-	mov edi, eax
+	add eax, edx
+	mov di, ax
 	
 	mov al, [ccolor]
 	rep stosb
+	pop ebx
+	pop eax
 	pop edi
 	pop edx
 	ret
@@ -407,8 +408,7 @@ loop:
 	imul edx, [sinv]
 	sub ecx, edx
 	sar ecx, 16
-	mov [y], ecx
- 
+	mov [y], ecx 
 	mov ecx, [ynp]
 	imul ecx, [sinv]
 	mov edx, [esi+8]
@@ -417,15 +417,13 @@ loop:
 	sar ecx, 16
 	mov [z], ecx	
 	mov ecx, [esi]
-	mov dword [ynp], ecx
-	
+	mov dword [ynp], ecx	
 	imul ecx, [cosv]
 	mov edx, [z]
 	imul edx, [sinv]
 	add ecx, edx
 	sar ecx, 16	
-	mov [x], ecx
-	
+	mov [x], ecx	
 	mov ecx, [ynp]
 	imul ecx, [sinv]
 	neg ecx
@@ -434,7 +432,6 @@ loop:
 	add ecx, edx
 	sar ecx, 16
 	mov [z], ecx	
-	
 	mov eax, [x]
 	mov ebx, [y]
 	mov ecx, [z]
@@ -444,23 +441,17 @@ loop:
 	idiv ecx
 	add eax, 160
 	mov [xp], eax
-
 	mov eax, ebx
 	sal eax, 8
-	
 	cdq
 	idiv ecx
 	add eax, 100
-	mov [yp], eax
-	
+	mov [yp], eax	
 	mov ebx, [xp]
-
 	mov [edi], ebx
 	mov [edi+4], eax 
-		
 	add esi, 12
 	add edi, 8
-	
 	pop ecx
 	dec ecx
 	jnz .loop
@@ -472,11 +463,9 @@ loop:
 .tri:
 	push ecx
 	mov ecx, [esi]
-	mov edx, [esi+4]
-	
+	mov edx, [esi+4]	
 	mov eax, [edi+ecx*8]
 	mov ebx, [edi+edx*8]
-
 	mov ecx, [edi+ecx*8 + 4]
 	mov edx, [edi+edx*8 + 4]
 
@@ -488,17 +477,41 @@ loop:
 	mov ecx, [esi+8]
 	
 	mov eax, [edi+ecx*8]
-	mov edx, [edi+edx*8 + 4]
+	mov edx, [edi+ecx*8 + 4]
 	mov dword [x2], eax
 	mov dword [y2], edx
-		
-	;; call fill_triangle
+
+	mov eax, [x1]
+	mov ebx, [x0]
+	sub eax, ebx
+
+	mov ecx, [y2]
+	mov edx, [y0]
+	sub ecx, edx
+	imul eax, ecx
+	
+	mov [xc], eax
+
+	mov eax, [x2]
+	mov ebx, [x0]
+	sub eax, ebx
+
+	mov ecx, [y1]
+	mov edx, [y0]
+	sub ecx, edx
+	imul eax, ecx
+	sub eax, [xc]
+
+	test eax, eax
+	jle .n
+	
+	call fill_triangle
+.n:
 	add esi, 12
 	pop ecx
 	dec ecx
 	jnz .tri
-	
-	
+		
 	push ds
 	push es
 	mov ax, [bbuf_addr]
