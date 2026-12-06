@@ -435,7 +435,7 @@ loop:
 	mov eax, [x]
 	mov ebx, [y]
 	mov ecx, [z]
-	add ecx, 1024
+	add ecx, 2048
 	sal eax, 8
 	cdq
 	idiv ecx
@@ -459,9 +459,17 @@ loop:
 	lea edi, [vs2]
 	lea esi, [tria]
 	mov ecx, 12
-	mov byte [ccolor], 0x4F
+	mov byte [ccolor], 0x09
 .tri:
 	push ecx
+	mov eax, ecx
+	
+	and eax, 1
+	test al, al
+	jnz .t
+	mov [ccolor], cl
+
+.t:
 	mov ecx, [esi]
 	mov edx, [esi+4]	
 	mov eax, [edi+ecx*8]
@@ -504,8 +512,8 @@ loop:
 
 	test eax, eax
 	jle .n
-	
-	call fill_triangle
+
+	call fill_triangle	
 .n:
 	add esi, 12
 	pop ecx
