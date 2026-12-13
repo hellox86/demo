@@ -31,13 +31,10 @@ void gentab() {
 }
 
 void genstars() {
-  for (size_t i = 0; i < STARBUF; i++) { 
+  for (size_t i = 0; i < STARBUF; i++) {
     int x = rand() % 310 + 10;
     int y = rand() % 190 + 10;
     int z = rand() % 2048 + 128;
-    x *= (1 << 16);
-    y *= (1 << 16);
-    z *= (1 << 16);
     stars[i].x = x;
     stars[i].y = y;
     stars[i].z = z;
