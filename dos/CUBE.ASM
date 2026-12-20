@@ -456,7 +456,6 @@ loop:
 	pop ecx
 	dec ecx
 	jnz .loop
-	;; TODO: 1 эффект будет вращающейся куб из стороны в сторону с затягивающим backgroundом с партиклами
 	lea edi, [vs2]
 	lea esi, [tria]
 	mov ecx, 12
@@ -521,7 +520,6 @@ loop:
 	dec ecx
 	jnz .tri
 
-	
 	push ds
 	push es
 	mov ax, [bbuf_addr]

@@ -1,9 +1,13 @@
 org 0x100
 
+section .bss
+pal resb 768
+pal2 resb 768
+
 section .data
+
 ccolor db 0
 
-stars:
 stars:
     dd -102, -93, 1648,  -19, -37,  587,  -88,  89,  339,  120, -77, 1339,   57, -91,  191, -112, -44,  606
     dd   99,  55,  184,  128, -49, 1596,  120,   8,  581,   70,  51,  699, -156,  95, 1780,  -78,  79,  995
@@ -64,10 +68,37 @@ section .text
 start:
 	mov ax, 0x13
 	int 0x10
+	push ds
+	pop es
+	call get_pal
 	mov ax, 0xA000
 	mov es, ax
-	jmp loop
 
+	jmp loop
+fadein:
+	xor di, di
+	
+	push dx
+.p:
+	call wait_for_retrace
+	mov dx, 0x3C8
+	xor al, al
+	out dx, al
+	xor di, di
+.p2:
+	mov al, [pal2+di]
+	cmp al, [pal+di]
+	jae .skip
+	inc al
+	mov [pal2+di], al
+.skip:
+	mov dx, 0x3C9
+	out dx, al
+	inc di
+	cmp di, 768
+	jl .p2
+	pop dx
+	ret
 plot:
 	push eax
 	push edi
@@ -84,23 +115,43 @@ plot:
 	pop edi
 	pop eax
 	ret
+get_pal:
+	push es
+	push ds
+    mov dx, 0x3C7           
+    xor al, al              
+    out dx, al
 
-clear_scr:
+    mov dx, 0x3C9           
+    mov di, pal     
+    mov cx, 768            
+    
+    cld                     
+    rep insb                
+  
+	pop ds
+	pop es
+    ret
+	
+clear_buf:
+	push es
 	push eax
 	push di
 	push cx
 	push dx
+	mov ax, fs
+	mov es, ax
+	
 	xor di, di
 	xor eax, eax
-	mov cx, 16000
 	rep stosd
 	pop dx
 	pop cx
 	pop di
 	pop eax
+	pop es
 	ret
-		
-loop:
+wait_for_retrace:
 	mov dx, 0x3DA
 .wait_end:
 	in al, dx
@@ -110,9 +161,17 @@ loop:
 	in al, dx
 	test al, 8
 	jz .wait_start
-
-	call clear_scr
+	ret
+loop:
+	call wait_for_retrace
+	call fadein
+	push fs
+	mov ax, 0xA000
+	mov fs, ax
+	mov cx, 16000
 	
+	call clear_buf
+	pop fs
 	mov ecx, 300
 	lea esi, [stars]
 .draw:
